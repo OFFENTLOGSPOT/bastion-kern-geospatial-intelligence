@@ -1,0 +1,47 @@
+import SwiftUI
+import MapboxMaps
+import CoreLocation
+
+/// Native map surface using the shared BASTION-KERN Standard style.
+public struct BastionMapView: View {
+    private let styleURI = StyleURI(rawValue: "mapbox://styles/alfredobernal2004/cmw5u5scy010401qpeu7n9yut")!
+    @State private var is3D = true
+    @State private var locationEnabled = false
+
+    public init() {}
+
+    public var body: some View {
+        Map(initialViewport: .camera(center: CLLocationCoordinate2D(latitude: 42.5063, longitude: 1.5218), zoom: 13.2, bearing: -12.8, pitch: is3D ? 55 : 0)) {
+            if locationEnabled { Puck2D(bearing: .heading) }
+        }
+        .mapStyle(MapStyle(uri: styleURI))
+        .mapControls { ScaleBarView() }
+        .ignoresSafeArea(edges: .bottom)
+        .overlay(alignment: .topTrailing) {
+            VStack(spacing: 10) {
+                Button { withAnimation(.spring(duration: 0.35)) { is3D.toggle() } } label: {
+                    Label(is3D ? "3D" : "2D", systemImage: "cube.transparent").labelStyle(.titleAndIcon)
+                }.accessibilityLabel(is3D ? "Switch to flat map" : "Switch to 3D map")
+                    .simultaneousGesture(TapGesture().onEnded { BastionAnalytics.capture("map_3d_toggled", properties: ["enabled": !is3D]) })
+                Button { locationEnabled = true; BastionAnalytics.capture("location_tracking_started") } label: { Image(systemName: "location.fill") }
+                    .accessibilityLabel("Locate me")
+            }
+            .buttonStyle(BastionMapButtonStyle())
+            .padding(16)
+        }
+    }
+}
+
+private struct BastionMapButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14, weight: .semibold, design: .rounded))
+            .foregroundStyle(Color(red: 0.14, green: 0.21, blue: 0.30))
+            .padding(12)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.65), lineWidth: 1))
+            .shadow(color: .black.opacity(configuration.isPressed ? 0.04 : 0.12), radius: 14, y: 5)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(duration: 0.22), value: configuration.isPressed)
+    }
+}

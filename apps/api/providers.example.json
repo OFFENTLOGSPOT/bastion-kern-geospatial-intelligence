@@ -1,0 +1,20 @@
+[
+  {
+    "id": "agenda-ad",
+    "name": "Agenda.ad",
+    "endpoint": "https://www.agenda.ad/rss/que-fem-avui",
+    "sourceUrl": "https://www.agenda.ad/rss",
+    "verified": false,
+    "format": "rss",
+    "mapping": {
+      "id": "guid",
+      "title": "title",
+      "start": "event-start-tag",
+      "end": "event-end-tag",
+      "point": "georss:point",
+      "pointOrder": "lat-lng",
+      "category": "category",
+      "url": "url"
+    }
+  }
+]
