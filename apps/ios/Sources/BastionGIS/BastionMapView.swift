@@ -7,11 +7,17 @@ public struct BastionMapView: View {
     private let styleURI = StyleURI(rawValue: "mapbox://styles/alfredobernal2004/cmw5u5scy010401qpeu7n9yut")!
     @State private var is3D = true
     @State private var locationEnabled = false
+    @State private var viewport: Viewport = .camera(
+        center: CLLocationCoordinate2D(latitude: 42.5063, longitude: 1.5218),
+        zoom: 13.2,
+        bearing: -12.8,
+        pitch: 55
+    )
 
     public init() {}
 
     public var body: some View {
-        Map(initialViewport: .camera(center: CLLocationCoordinate2D(latitude: 42.5063, longitude: 1.5218), zoom: 13.2, bearing: -12.8, pitch: is3D ? 55 : 0)) {
+        Map(viewport: $viewport) {
             if locationEnabled { Puck2D(bearing: .heading) }
         }
         .mapStyle(MapStyle(uri: styleURI))
@@ -19,10 +25,22 @@ public struct BastionMapView: View {
         .ignoresSafeArea(edges: .bottom)
         .overlay(alignment: .topTrailing) {
             VStack(spacing: 10) {
-                Button { withAnimation(.spring(duration: 0.35)) { is3D.toggle() } } label: {
+                Button {
+                    let nextIs3D = !is3D
+                    withAnimation(.spring(duration: 0.35)) {
+                        is3D = nextIs3D
+                        viewport = .camera(
+                            center: CLLocationCoordinate2D(latitude: 42.5063, longitude: 1.5218),
+                            zoom: 13.2,
+                            bearing: -12.8,
+                            pitch: nextIs3D ? 55 : 0
+                        )
+                    }
+                } label: {
                     Label(is3D ? "3D" : "2D", systemImage: "cube.transparent").labelStyle(.titleAndIcon)
-                }.accessibilityLabel(is3D ? "Switch to flat map" : "Switch to 3D map")
-                    .simultaneousGesture(TapGesture().onEnded { BastionAnalytics.capture("map_3d_toggled", properties: ["enabled": !is3D]) })
+                }
+                .accessibilityLabel(is3D ? "Switch to flat map" : "Switch to 3D map")
+                .simultaneousGesture(TapGesture().onEnded { BastionAnalytics.capture("map_3d_toggled", properties: ["enabled": !is3D]) })
                 Button { locationEnabled = true; BastionAnalytics.capture("location_tracking_started") } label: { Image(systemName: "location.fill") }
                     .accessibilityLabel("Locate me")
             }
@@ -45,3 +63,4 @@ private struct BastionMapButtonStyle: ButtonStyle {
             .animation(.spring(duration: 0.22), value: configuration.isPressed)
     }
 }
+
