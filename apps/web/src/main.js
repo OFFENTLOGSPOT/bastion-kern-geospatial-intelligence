@@ -8,7 +8,7 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
-const state = { mode: 'explore', profile: 'walking', origin: null, destination: null, watchId: null, track: [], drawing: false, areaPoints: [], events: [], lightPreset: 'day', mapReady: false, importedVisible: true, eventsVisible: true, camera3d: true, eventLayerAdded: false, routeLayerAdded: false, fallbackTried: false, searchMarker: null, searchPopup: null };
+const state = { mode: 'explore', profile: 'walking', origin: null, destination: null, watchId: null, track: [], drawing: false, areaPoints: [], events: [], providerStates: [], refreshingEvents: false, lightPreset: 'day', mapReady: false, importedVisible: true, eventsVisible: true, camera3d: true, eventLayerAdded: false, routeLayerAdded: false, fallbackTried: false, searchMarker: null, searchPopup: null };
 
 function capture(name, properties = {}) {
   if (posthogKey) posthog.capture(name, properties);
@@ -100,7 +100,7 @@ function addMapSources() {
   if (!map.getLayer('bk-location-dot')) map.addLayer({ id: 'bk-location-dot', type: 'circle', source: 'bk-location', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 7, 'circle-color': PALETTE.teal, 'circle-stroke-color': '#fffefa', 'circle-stroke-width': 3 } });
   if (!map.getLayer('bk-events-cluster')) map.addLayer({ id: 'bk-events-cluster', type: 'circle', source: 'bk-events', filter: ['has', 'point_count'], paint: { 'circle-color': PALETTE.ink, 'circle-radius': ['step', ['get', 'point_count'], 14, 10, 19, 30, 24], 'circle-stroke-color': '#fffefa', 'circle-stroke-width': 2 } });
   if (!map.getLayer('bk-events-cluster-count')) map.addLayer({ id: 'bk-events-cluster-count', type: 'symbol', source: 'bk-events', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 10, 'text-font': ['DIN Offc Pro Medium', 'Arial Unicode MS Bold'] }, paint: { 'text-color': '#fffefa' } });
-  if (!map.getLayer('bk-events-point')) map.addLayer({ id: 'bk-events-point', type: 'circle', source: 'bk-events', filter: ['!', ['has', 'point_count']], paint: { 'circle-color': PALETTE.copper, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 5, 14, 8], 'circle-stroke-color': '#fffefa', 'circle-stroke-width': 2 } });
+  if (!map.getLayer('bk-events-point')) map.addLayer({ id: 'bk-events-point', type: 'circle', source: 'bk-events', filter: ['!', ['has', 'point_count']], paint: { 'circle-color': PALETTE.copper, 'circle-radius': ['interpolate', ['linear'], ['coalesce', ['get', 'magnitude'], 1], 0, 5, 3, 8, 5, 11, 7, 15], 'circle-stroke-color': '#fffefa', 'circle-stroke-width': 2 } });
   if (!map.getLayer('bk-import-fill')) map.addLayer({ id: 'bk-import-fill', type: 'fill', source: 'bk-imports', filter: ['in', ['geometry-type'], ['literal', ['Polygon', 'MultiPolygon']]], paint: { 'fill-color': PALETTE.sky, 'fill-opacity': .28, 'fill-outline-color': PALETTE.teal } });
   if (!map.getLayer('bk-import-line')) map.addLayer({ id: 'bk-import-line', type: 'line', source: 'bk-imports', filter: ['in', ['geometry-type'], ['literal', ['LineString', 'MultiLineString']]], paint: { 'line-color': PALETTE.teal, 'line-width': 2 } });
   if (!map.getLayer('bk-import-point')) map.addLayer({ id: 'bk-import-point', type: 'circle', source: 'bk-imports', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-color': PALETTE.teal, 'circle-radius': 6, 'circle-stroke-color': '#fffefa', 'circle-stroke-width': 2 } });
@@ -143,12 +143,23 @@ if (!map) {
       map.setConfigProperty('basemap', 'show3dObjects', true);
     } catch (error) { console.info('Using saved basemap configuration.', error?.message); }
     addMapSources();
+    renderEvents();
     map.on('click', 'bk-events-point', (event) => {
       const feature = event.features?.[0];
       if (feature) showFeature(feature.properties || {});
     });
+    map.on('click', 'bk-events-cluster', (event) => {
+      const feature = event.features?.[0];
+      if (!feature) return;
+      const clusterId = feature.properties.cluster_id;
+      map.getSource('bk-events').getClusterExpansionZoom(clusterId, (error, zoom) => {
+        if (!error && Number.isFinite(zoom)) map.easeTo({ center: feature.geometry.coordinates, zoom, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350 });
+      });
+    });
     map.on('mouseenter', 'bk-events-point', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'bk-events-point', () => { map.getCanvas().style.cursor = ''; });
+    map.on('mouseenter', 'bk-events-cluster', () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'bk-events-cluster', () => { map.getCanvas().style.cursor = ''; });
     setStatus('live', 'Map ready');
     $('#map-empty').hidden = true;
   });
@@ -197,7 +208,10 @@ function showFeature(properties) {
   const title = properties.title || properties.name || 'Map feature';
   $('.feature-empty').innerHTML = '<span>✳</span><p></p><small></small>';
   $('.feature-empty p').textContent = title;
-  $('.feature-empty small').textContent = properties.sourceName ? 'Official source · ' + properties.sourceName : 'Feature details from the selected layer.';
+  const magnitude = Number.isFinite(Number(properties.magnitude)) ? ' · M ' + Number(properties.magnitude).toFixed(1) : '';
+  const place = properties.place ? ' · ' + properties.place : '';
+  const review = properties.reviewStatus === 'reviewed' ? ' · Reviewed event' : properties.reviewStatus === 'automatic' ? ' · Automatic solution' : '';
+  $('.feature-empty small').textContent = (properties.sourceName ? 'Official source · ' + properties.sourceName : 'Feature details from the selected layer.') + magnitude + review + place;
 }
 
 function updateDrawing() {
@@ -562,40 +576,65 @@ $('#geojson-file').addEventListener('change', async (event) => {
 });
 
 function renderEvents() {
-  const features = state.events.map((item) => ({ type: 'Feature', id: item.id, properties: { title: item.title, category: item.category, sourceName: item.sourceName, sourceUrl: item.sourceUrl, startsAt: item.startsAt, verified: item.verified }, geometry: { type: 'Point', coordinates: item.coordinates } }));
+  const features = state.events.map((item) => ({ type: 'Feature', id: item.id, properties: { title: item.title, category: item.category, sourceName: item.sourceName, sourceUrl: item.sourceUrl, startsAt: item.startsAt, verified: item.verified, magnitude: item.magnitude, magnitudeType: item.magnitudeType, place: item.place, depthKm: item.depthKm, alert: item.alert, reviewStatus: item.reviewStatus }, geometry: { type: 'Point', coordinates: item.coordinates } }));
   if (state.mapReady) map.getSource('bk-events').setData({ type: 'FeatureCollection', features });
-  const verifiedCount = state.events.filter((item) => item.verified).length;
-  $('#event-count').textContent = state.events.length + ' event' + (state.events.length === 1 ? '' : 's') + ' · ' + verifiedCount + ' verified';
-  $('#event-layer-status').textContent = state.events.length ? state.events.length + ' publisher event' + (state.events.length === 1 ? '' : 's') : 'Feed connection status';
-  $('.event-card-kicker').textContent = state.events.length ? verifiedCount + ' VERIFIED · ' + state.events.length + ' EVENTS' : 'SOURCE STATUS · AWAITING FEED';
-  $('#event-card-title').textContent = state.events.length ? 'Official events in this area' : 'Connect an official event feed';
-  $('.event-card-description').textContent = state.events.length ? 'Event details retain a link to the publisher source.' : 'Events appear after a publisher API is approved.';
+  const connected = state.providerStates.filter((source) => source.status === 'connected');
+  const stale = state.providerStates.filter((source) => source.status === 'stale');
+  const failed = state.providerStates.filter((source) => source.status === 'error');
+  const activeSources = connected.length + stale.length;
+  const verifiedSourceCount = [...connected, ...stale].filter((source) => source.verified).length;
+  const usgsStatus = state.providerStates.find((source) => source.id === 'usgs-all-hour')?.status || 'ready';
+  const usgsLabel = usgsStatus === 'connected' ? 'LIVE' : usgsStatus === 'stale' ? 'DELAYED' : usgsStatus === 'error' ? 'OFFLINE' : 'READY';
+  $$('[data-provider-status="usgs-all-hour"]').forEach((node) => {
+    node.textContent = usgsLabel;
+    node.classList.toggle('is-connected', usgsStatus === 'connected');
+    node.classList.toggle('is-delayed', usgsStatus === 'stale');
+  });
+  $('#event-count').textContent = `${state.events.length} event${state.events.length === 1 ? '' : 's'} · ${activeSources} source${activeSources === 1 ? '' : 's'}${stale.length ? ' · delayed' : ''}`;
+  $('#event-layer-status').textContent = state.events.length ? `${state.events.length} live event${state.events.length === 1 ? '' : 's'}${stale.length ? ' · delayed' : ''}` : activeSources ? 'Live feed connected · no recent events' : 'Feed connection unavailable';
+  $('.event-card-kicker').textContent = stale.length ? `DELAYED · LAST UPDATE ${new Date(stale[0].fetchedAt).toLocaleTimeString()}` : activeSources ? `${verifiedSourceCount} VERIFIED SOURCE${verifiedSourceCount === 1 ? '' : 'S'} · LIVE GEOJSON` : failed.length ? 'SOURCE UNAVAILABLE · RETRYING' : 'SOURCE STATUS · AWAITING FEED';
+  $('#event-card-title').textContent = state.events.length ? 'Live geospatial events' : activeSources ? 'No events in this feed window' : 'Official feed unavailable';
+  $('.event-card-description').textContent = state.events.length ? 'Tap an event to locate it on the map. Each record links to its source.' : activeSources ? 'No records were returned for this time window.' : 'The map remains available while feeds reconnect.';
   const list = $('#event-list');
   list.replaceChildren();
   for (const item of state.events) {
     const card = document.createElement('article');
     card.className = 'event-card';
     const title = document.createElement('strong'); title.textContent = item.title;
-    const meta = document.createElement('small'); meta.textContent = item.category + ' · ' + new Date(item.startsAt).toLocaleString();
-    const provenance = document.createElement('small'); provenance.textContent = item.verified ? 'Publisher verified' : 'Source link · verification pending';
+    const magnitude = Number.isFinite(item.magnitude) ? `M ${item.magnitude.toFixed(1)}${item.magnitudeType ? ` ${item.magnitudeType}` : ''}` : item.category;
+    const meta = document.createElement('small'); meta.textContent = `${magnitude} · ${new Date(item.startsAt).toLocaleString()}`;
+    const review = item.reviewStatus === 'reviewed' ? 'Reviewed event' : item.reviewStatus === 'automatic' ? 'Automatic solution' : '';
+    const provenance = document.createElement('small'); provenance.textContent = `${item.verified ? 'Official source' : 'Source link · verification pending'}${review ? ' · ' + review : ''}${item.place ? ' · ' + item.place : ''}${Number.isFinite(item.depthKm) ? ' · ' + item.depthKm.toFixed(1) + ' km depth' : ''}`;
+    const focus = document.createElement('button'); focus.className = 'event-focus-button'; focus.type = 'button'; focus.textContent = 'Locate on map';
+    focus.addEventListener('click', () => {
+      map?.flyTo({ center: item.coordinates, zoom: 7.5, pitch: 48, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 620 });
+      showFeature({ title: item.title, sourceName: item.sourceName, magnitude: item.magnitude, place: item.place, reviewStatus: item.reviewStatus });
+    });
     const link = document.createElement('a'); link.href = item.sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Open publisher page';
-    card.append(title, meta, provenance, link); list.append(card);
+    card.append(title, meta, provenance, focus, link); list.append(card);
   }
-  const candidates = $('.empty-note');
-  candidates.hidden = state.events.length > 0;
+  const empty = $('.empty-note');
+  empty.hidden = state.events.length > 0;
+  empty.querySelector('span:last-child').textContent = activeSources ? 'No event records were returned for the current feed window.' : 'Official event data appears when a source is connected.';
 }
 
 async function refreshEvents() {
+  if (state.refreshingEvents) return;
+  state.refreshingEvents = true;
   $('#refresh-events').textContent = 'Loading…';
-  const result = await fetchOfficialEvents(eventProviders);
-  state.events = result.events;
-  renderEvents();
-  const successCount = result.providerStates.filter((source) => source.status === 'connected').length;
-  const verifiedSources = result.providerStates.filter((source) => source.status === 'connected' && source.verified).length;
-  $('#event-count').textContent = successCount ? state.events.length + ' events · ' + verifiedSources + ' verified source' + (verifiedSources === 1 ? '' : 's') : '0 sources connected';
-  if (result.providerStates.some((source) => source.status === 'error')) toast('One or more event providers could not refresh.');
-  $('#refresh-events').textContent = 'Refresh feed →';
-  capture('provider_refresh_result', { connected_sources: successCount, event_count: state.events.length, error_count: result.providerStates.filter((source) => source.status === 'error').length });
+  try {
+    const result = await fetchOfficialEvents(eventProviders);
+    state.events = result.events;
+    state.providerStates = result.providerStates;
+    renderEvents();
+    const successCount = result.providerStates.filter((source) => source.status === 'connected' || source.status === 'stale').length;
+    const errorCount = result.providerStates.filter((source) => source.status === 'error').length;
+    if (errorCount) toast('One or more event providers could not refresh.');
+    capture('provider_refresh_result', { connected_sources: successCount, event_count: state.events.length, error_count: errorCount });
+  } finally {
+    state.refreshingEvents = false;
+    $('#refresh-events').textContent = 'Refresh feed →';
+  }
 }
 $('#refresh-events').addEventListener('click', () => {
   if (!eventProviders.length) {
@@ -614,5 +653,6 @@ window.addEventListener('keydown', (event) => {
 });
 
 refreshEvents();
-if (eventProviders.length) window.setInterval(refreshEvents, 60_000);
+if (eventProviders.length) window.setInterval(() => { if (!document.hidden) refreshEvents(); }, 60_000);
+
 
