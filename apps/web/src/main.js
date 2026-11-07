@@ -2,16 +2,24 @@ import mapboxgl from 'mapbox-gl';
 import * as turf from '@turf/turf';
 import posthog from 'posthog-js';
 import { SearchBoxCore, SearchSession } from '@mapbox/search-js-core';
-import { PALETTE, MAP_STYLE, MAP_STYLE_FALLBACK, INITIAL_CAMERA, mapboxToken, mapboxSearchToken, posthogKey, posthogHost, eventProviders } from './config.js';
+import { MAP_STYLE, MAP_STYLE_FALLBACK, INITIAL_CAMERA, mapboxToken, mapboxSearchToken, posthogKey, posthogHost, eventProviders } from './config.js';
 import { fetchOfficialEvents } from './events.js';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
-const state = { mode: 'explore', profile: 'walking', origin: null, destination: null, watchId: null, track: [], drawing: false, areaPoints: [], events: [], providerStates: [], refreshingEvents: false, lightPreset: 'day', mapReady: false, importedVisible: true, eventsVisible: true, camera3d: true, eventLayerAdded: false, routeLayerAdded: false, fallbackTried: false, searchMarker: null, searchPopup: null };
+const cssToken = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+const PALETTE = {
+  stone: cssToken('--bk-color-canvas', '#F6F4EF'), ink: cssToken('--bk-color-text-strong', '#23364D'),
+  sky: cssToken('--bk-color-brand-sky', '#9DC8DF'), green: cssToken('--bk-color-brand-meadow', '#D1E3D5'),
+  copper: cssToken('--bk-color-brand-copper', '#C47B4C'), teal: cssToken('--bk-color-brand-teal', '#3E7C78'),
+  building: cssToken('--bk-color-map-building', '#D6E0E8')
+};
+const readAnalyticsConsent = () => { try { return window.localStorage.getItem('bastion-analytics-consent') === 'granted'; } catch { return false; } };
+const state = { mode: 'explore', profile: 'walking', origin: null, destination: null, watchId: null, track: [], drawing: false, areaPoints: [], events: [], providerStates: [], refreshingEvents: false, analyticsConsent: readAnalyticsConsent(), lightPreset: 'day', mapReady: false, importedVisible: true, eventsVisible: true, camera3d: true, eventLayerAdded: false, routeLayerAdded: false, fallbackTried: false, searchMarker: null, searchPopup: null };
 
 function capture(name, properties = {}) {
-  if (posthogKey) posthog.capture(name, properties);
+  if (posthogKey && state.analyticsConsent) posthog.capture(name, properties);
 }
 
 if (posthogKey) {
@@ -22,10 +30,32 @@ if (posthogKey) {
     capture_pageview: false,
     capture_pageleave: false,
     disable_session_recording: true,
+    opt_out_capturing_by_default: true,
     persistence: 'memory',
     person_profiles: 'identified_only'
   });
+  if (state.analyticsConsent) posthog.opt_in_capturing();
 }
+
+function updateAnalyticsControl() {
+  const button = $('#analytics-consent');
+  if (!button) return;
+  button.textContent = state.analyticsConsent ? 'Analytics on' : 'Analytics off';
+  button.setAttribute('aria-pressed', String(state.analyticsConsent));
+  button.setAttribute('aria-label', state.analyticsConsent ? 'Disable optional product analytics' : 'Enable optional product analytics');
+}
+
+updateAnalyticsControl();
+$('#analytics-consent')?.addEventListener('click', () => {
+  state.analyticsConsent = !state.analyticsConsent;
+  try { window.localStorage.setItem('bastion-analytics-consent', state.analyticsConsent ? 'granted' : 'denied'); } catch { /* Consent remains session-only if storage is unavailable. */ }
+  if (posthogKey) {
+    if (state.analyticsConsent) posthog.opt_in_capturing();
+    else posthog.opt_out_capturing();
+  }
+  updateAnalyticsControl();
+  toast(state.analyticsConsent ? 'Optional product analytics enabled.' : 'Optional product analytics disabled.');
+});
 
 const toast = (message) => {
   const region = $('#toast-region');
@@ -261,7 +291,8 @@ function revealRoute(geometry) {
   source.setData(feature);
   const started = performance.now();
   const drawFrame = (now) => {
-    const t = Math.min(1, (now - started) / 240);
+    const motionMs = Number.parseFloat(cssToken('--bk-motion-control', '240ms')) || 240;
+    const t = Math.min(1, (now - started) / motionMs);
     const eased = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
     map.setPaintProperty('bk-route-halo', 'line-trim-offset', [eased, 1]);
     map.setPaintProperty('bk-route-line', 'line-trim-offset', [eased, 1]);
