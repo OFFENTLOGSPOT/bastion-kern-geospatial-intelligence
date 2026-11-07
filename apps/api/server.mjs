@@ -3,10 +3,16 @@ import { readFile } from 'node:fs/promises';
 
 const port = Number(process.env.PORT || 8787);
 const configPath = process.env.EVENT_PROVIDER_CONFIG || new URL('./providers.json', import.meta.url);
+const providerCache = new Map();
+const providerInFlight = new Map();
 
 async function loadProviders() {
   try { return JSON.parse(await readFile(configPath, 'utf8')); }
-  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+  catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    if (process.env.EVENT_PROVIDER_CONFIG) return [];
+    return JSON.parse(await readFile(new URL('./providers.example.json', import.meta.url), 'utf8'));
+  }
 }
 
 const field = (object, path) => String(path || '').split('.').filter(Boolean).reduce((value, key) => value?.[key], object);
@@ -62,45 +68,104 @@ function parseRss(xml, provider) {
   });
 }
 
+function toIsoDate(value, unit = 'milliseconds') {
+  if (value === null || value === undefined || value === '') return null;
+  const numeric = typeof value === 'number' || (typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value))
+    ? Number(value)
+    : null;
+  const milliseconds = numeric === null ? NaN : unit === 'seconds' ? numeric * 1000 : numeric;
+  const date = numeric === null ? new Date(value) : new Date(milliseconds);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : null;
+}
+
 function normalize(record, provider, allowedHosts) {
   const map = provider.mapping || {};
   const props = record?.properties || record || {};
   const coords = record?.geometry?.type === 'Point' ? record.geometry.coordinates : [field(props, map.longitude), field(props, map.latitude)];
   const id = record?.id ?? field(props, map.id);
   const title = field(props, map.title);
-  const startsAt = field(props, map.start);
+  const startsAt = toIsoDate(field(props, map.start), map.timestampUnit || 'milliseconds');
   const sourceUrl = field(props, map.url) || provider.sourceUrl;
   const [lng, lat] = Array.isArray(coords) ? coords.map(Number) : [];
   let sourceHost;
   try { const parsed = new URL(sourceUrl); if (parsed.protocol !== 'https:') return null; sourceHost = parsed.hostname; } catch { return null; }
-  if (!id || !title || !startsAt || !Number.isFinite(Date.parse(startsAt)) || !Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lng)>180 || Math.abs(lat)>90 || !allowedHosts.has(sourceHost)) return null;
-  return { type:'Feature', id:String(id), geometry:{type:'Point',coordinates:[lng,lat]}, properties:{ eventId:String(id), title:String(title), category:String(field(props,map.category)||'Other'), startsAt:new Date(startsAt).toISOString(), endsAt:field(props,map.end)||'', sourceName:provider.name, sourceUrl, verified:provider.verified === true } };
+  if (!id || !title || !startsAt || !Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lng)>180 || Math.abs(lat)>90 || !allowedHosts.has(sourceHost)) return null;
+  const magnitude = Number(field(props, map.magnitude));
+  const depthKm = Number.isFinite(Number(coords[2])) ? Number(coords[2]) : null;
+  return { type:'Feature', id:String(id), geometry:{type:'Point',coordinates:[lng,lat]}, properties:{
+    eventId:String(id), title:String(title), category:String(field(props,map.category)||'Other'), startsAt,
+    endsAt:toIsoDate(field(props,map.end), map.timestampUnit || 'milliseconds') || '',
+    sourceName:provider.name, sourceUrl, verified:provider.verified === true,
+    magnitude:Number.isFinite(magnitude) ? magnitude : null,
+    magnitudeType:String(field(props,map.magnitudeType)||''),
+    place:String(field(props,map.place)||''), depthKm,
+    alert:String(field(props,map.alert)||''), significance:Number.isFinite(Number(field(props,map.significance))) ? Number(field(props,map.significance)) : null,
+    reviewStatus:String(field(props,map.reviewStatus)||'')
+  } };
 }
 
 async function fetchProvider(provider) {
-  const endpoint = new URL(provider.endpoint);
-  const source = new URL(provider.sourceUrl);
-  const allowedHosts = new Set([source.hostname, ...(Array.isArray(provider.allowedHosts) ? provider.allowedHosts : [])]);
-  if (endpoint.protocol !== 'https:' || !allowedHosts.has(endpoint.hostname)) throw new Error('Feed host is not in the provider allowlist');
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
-  try {
-    const response = await fetch(endpoint, { headers: { Accept: 'application/geo+json, application/json, application/rss+xml, application/atom+xml, application/xml, text/xml' }, redirect: 'error', signal: controller.signal });
-    if (!response.ok) throw new Error(`Feed returned HTTP ${response.status}`);
-    const contentLength = Number(response.headers.get('content-length') || 0);
-    if (contentLength > 5_000_000) throw new Error('Feed response exceeds 5 MB');
-    const raw = await response.text();
-    if (raw.length > 5_000_000) throw new Error('Feed response exceeds 5 MB');
-    let records;
-    const contentType = response.headers.get('content-type') || '';
-    if (provider.format === 'rss' || /(?:rss|atom|xml)/i.test(contentType)) records = parseRss(raw, provider);
-    else {
-      const body = JSON.parse(raw);
-      records = body.type === 'FeatureCollection' ? body.features : Array.isArray(body.events) ? body.events : Array.isArray(body.features) ? body.features : [];
+  const cacheKey = `${provider.id}:${provider.endpoint}`;
+  const cached = providerCache.get(cacheKey);
+  const now = Date.now();
+  const decorate = (entry, status, extra = {}) => ({
+    ...entry.data,
+    provider: { ...entry.data.provider, status, fetchedAt: new Date(entry.fetchedAt).toISOString(), ...extra }
+  });
+  if (cached && now < cached.freshUntil) return decorate(cached, 'connected', { cached: true });
+  if (providerInFlight.has(cacheKey)) return providerInFlight.get(cacheKey);
+
+  const pending = (async () => {
+    try {
+      const endpoint = new URL(provider.endpoint);
+      const source = new URL(provider.sourceUrl);
+      const allowedHosts = new Set([source.hostname, ...(Array.isArray(provider.allowedHosts) ? provider.allowedHosts : [])]);
+      if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || !allowedHosts.has(endpoint.hostname)) throw new Error('Feed host is not in the provider allowlist');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const headers = { Accept: 'application/geo+json, application/json, application/rss+xml, application/atom+xml, application/xml, text/xml' };
+        if (cached?.etag) headers['If-None-Match'] = cached.etag;
+        if (cached?.lastModified) headers['If-Modified-Since'] = cached.lastModified;
+        const response = await fetch(endpoint, { headers, redirect: 'error', signal: controller.signal });
+        const ttlSeconds = Math.max(15, Math.min(300, Number(provider.cacheTtlSeconds) || 55));
+        if (response.status === 304 && cached) {
+          const refreshed = { ...cached, freshUntil: Date.now() + ttlSeconds * 1000 };
+          providerCache.set(cacheKey, refreshed);
+          return decorate(refreshed, 'connected', { cached: true, notModified: true });
+        }
+        if (!response.ok) throw new Error(`Feed returned HTTP ${response.status}`);
+        const contentLength = Number(response.headers.get('content-length') || 0);
+        if (contentLength > 5_000_000) throw new Error('Feed response exceeds 5 MB');
+        const raw = await response.text();
+        if (raw.length > 5_000_000) throw new Error('Feed response exceeds 5 MB');
+        let records;
+        const contentType = response.headers.get('content-type') || '';
+        if (provider.format === 'rss' || /(?:rss|atom|xml)/i.test(contentType)) records = parseRss(raw, provider);
+        else {
+          const body = JSON.parse(raw);
+          records = body.type === 'FeatureCollection' ? body.features : Array.isArray(body.events) ? body.events : Array.isArray(body.features) ? body.features : [];
+        }
+        const features = records.slice(0, 5000).map(record => normalize(record, provider, allowedHosts)).filter(Boolean);
+        const fetchedAt = Date.now();
+        const entry = {
+          fetchedAt,
+          freshUntil: fetchedAt + ttlSeconds * 1000,
+          etag: response.headers.get('etag') || '',
+          lastModified: response.headers.get('last-modified') || '',
+          data: { type:'FeatureCollection', features, provider:{ id:provider.id, name:provider.name, status:'connected', count:features.length, fetchedAt:new Date(fetchedAt).toISOString(), sourceUrl:provider.sourceUrl, verified:provider.verified === true } }
+        };
+        providerCache.set(cacheKey, entry);
+        return decorate(entry, 'connected', { cached: false });
+      } finally { clearTimeout(timer); }
+    } catch (error) {
+      if (cached) return decorate(cached, 'stale', { stale: true, error: 'Latest refresh failed; showing the last successful update.' });
+      throw error;
     }
-    const features = records.slice(0, 5000).map(record => normalize(record, provider, allowedHosts)).filter(Boolean);
-    return { type:'FeatureCollection', features, provider:{ id:provider.id, name:provider.name, status:'connected', count:features.length, fetchedAt:new Date().toISOString(), sourceUrl:provider.sourceUrl, verified:provider.verified === true } };
-  } finally { clearTimeout(timer); }
+  })();
+  providerInFlight.set(cacheKey, pending);
+  try { return await pending; }
+  finally { providerInFlight.delete(cacheKey); }
 }
 
 const server = createServer(async (request, response) => {
@@ -113,13 +178,15 @@ const server = createServer(async (request, response) => {
   try {
     const providers = await loadProviders();
     if (!Array.isArray(providers) || providers.length > 20) throw new Error('Invalid provider configuration');
-    const selected = providers.filter(item => item && (!url.searchParams.has('provider') || item.id === url.searchParams.get('provider')));
+    const selected = providers.filter(item => item && item.enabled !== false && (!url.searchParams.has('provider') || item.id === url.searchParams.get('provider')));
+    if (url.searchParams.has('provider') && !selected.length) { response.writeHead(404).end(JSON.stringify({error:'Provider not configured'})); return; }
     const results = await Promise.all(selected.map(async provider => {
       try { return await fetchProvider(provider); }
-      catch (error) { return { type:'FeatureCollection', features:[], provider:{ id:provider.id, name:provider.name, status:'error', count:0, error:String(error.message).slice(0,160), sourceUrl:provider.sourceUrl, verified:false } }; }
+      catch { return { type:'FeatureCollection', features:[], provider:{ id:provider.id, name:provider.name, status:'error', count:0, error:'Provider temporarily unavailable.', sourceUrl:provider.sourceUrl, verified:provider.verified === true } }; }
     }));
     response.writeHead(200).end(JSON.stringify({ type:'FeatureCollection', features:results.flatMap(item=>item.features), providers:results.map(item=>item.provider) }));
   } catch (error) { response.writeHead(500).end(JSON.stringify({error:'Provider configuration could not be loaded'})); }
 });
 
 server.listen(port, () => console.log(`BASTION-KERN GIS event API listening on ${port}`));
+
