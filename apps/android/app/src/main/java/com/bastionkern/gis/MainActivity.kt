@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Lifecycle
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -26,9 +27,9 @@ import com.mapbox.maps.MapView
 import com.mapbox.maps.MapboxOptions
 import com.mapbox.maps.plugin.locationcomponent.location
 
-private val Ink = Color(0xFF23364D)
-private val Teal = Color(0xFF3E7C78)
-private val Canvas = Color(0xFFF6F4EF)
+private val Ink = BastionColors.color_text_strong
+private val Teal = BastionColors.color_brand_teal
+private val Canvas = BastionColors.color_canvas
 private const val STYLE_URI = "mapbox://styles/alfredobernal2004/cmw5u5scy010401qpeu7n9yut"
 
 class MainActivity : ComponentActivity() {
@@ -72,7 +73,7 @@ class MainActivity : ComponentActivity() {
     val context = LocalContext.current
     var is3D by remember { mutableStateOf(true) }
     var locate by remember { mutableStateOf(false) }
-    val pitch by animateFloatAsState(if (is3D) 55f else 0f, label = "camera pitch")
+    val pitch by animateFloatAsState(if (is3D) 55f else 0f, animationSpec = tween(durationMillis = BastionMotion.motion_camera), label = "camera pitch")
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         val granted = grants.values.any { it }
         if (granted) {
