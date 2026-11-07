@@ -97,11 +97,12 @@
             <details class="provider-details" id="provider-details">
               <summary>Official sources</summary>
               <div class="source-candidates">
-                <div class="source-card"><span class="source-icon">A</span><div><strong>Agenda.ad</strong><small>Official calendar · feed mapping pending</small></div><span class="source-state">SETUP</span></div>
+                <div class="source-card"><span class="source-icon source-icon-light">U</span><div><strong>USGS Earthquakes</strong><small>Official GeoJSON · refreshed every minute</small></div><span class="source-state" data-provider-status="usgs-all-hour">READY</span></div>
+                <div class="source-card"><span class="source-icon">A</span><div><strong>Agenda.ad</strong><small>Official RSS · reuse permission and schema pending</small></div><span class="source-state">SETUP</span></div>
                 <div class="source-card"><span class="source-icon source-icon-light">V</span><div><strong>VisitAndorra</strong><small>Tourism calendar · feed not confirmed</small></div><span class="source-state">SETUP</span></div>
               </div>
             </details>
-            <div class="empty-note"><span class="empty-icon">✳</span><span>No verified events loaded. Feed data appears here after approval and validation.</span></div>
+            <div class="empty-note"><span class="empty-icon">✳</span><span>No official event records returned for this feed window.</span></div>
             <div id="event-list" class="event-list" aria-live="polite"></div>
           </section>
           <span class="live-chip map-overlay bottom-left"><span class="pulse-dot"></span> LIVE POSITION <b id="location-state">OFF</b></span>
@@ -117,7 +118,7 @@
           <p class="detail-intro">A clear view of the terrain, active data and route state.</p>
           <div class="status-card"><div class="status-heading"><span class="status-ring">⌖</span><span><strong id="fix-title">Location off</strong><small id="fix-detail">Choose Locate me to begin</small></span><span class="status-pill">PRIVATE</span></div><div class="status-stats"><span><small>ACCURACY</small><b id="fix-accuracy">—</b></span><span><small>TRACK</small><b id="fix-track">OFF</b></span></div></div>
           <div class="detail-section"><div class="section-title"><div><h3>Selected feature</h3><span class="section-meta">Click any map feature</span></div><span class="detail-dots">···</span></div><div class="feature-empty"><span>⌖</span><p>No feature selected</p><small>Tap a feature or import a GeoJSON layer.</small></div></div>
-          <div class="detail-section"><div class="section-title"><div><h3>Data provenance</h3><span class="section-meta">Source transparency</span></div><span class="shield">✓</span></div><div class="provenance-row"><span class="source-badge">A</span><span><strong>Agenda.ad</strong><small>Awaiting official feed endpoint</small></span><b>· · ·</b></div><div class="provenance-row"><span class="source-badge source-badge-blue">V</span><span><strong>VisitAndorra</strong><small>Awaiting official feed endpoint</small></span><b>· · ·</b></div></div>
+          <div class="detail-section"><div class="section-title"><div><h3>Data provenance</h3><span class="section-meta">Source transparency</span></div><span class="shield">✓</span></div><div class="provenance-row"><span class="source-badge source-badge-blue">U</span><span><strong>USGS Earthquakes</strong><small>Official GeoJSON feed · hourly window</small></span><b data-provider-status="usgs-all-hour">READY</b></div><div class="provenance-row"><span class="source-badge">A</span><span><strong>Agenda.ad</strong><small>Reuse permission and schema pending</small></span><b>SETUP</b></div></div>
           <div class="privacy-note"><span>◈</span><p><strong>Location stays on this device</strong><small>Coordinates are not sent to product analytics.</small></p></div>
           <div class="right-footer"><span class="sync-light"></span><span id="panel-sync-state">Awaiting configuration</span><span class="footer-spacer"></span>WGS 84</div>
         </aside>
@@ -127,4 +128,5 @@
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>
+
 
