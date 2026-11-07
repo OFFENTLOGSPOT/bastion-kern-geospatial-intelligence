@@ -13,17 +13,19 @@ Cross-platform starter for real-time location, navigation, and geospatial intell
 ## Web quick start
 
 1. Install Node.js 20+.
-2. In `apps/web`, run `npm install` then `npm run dev`.
-3. Copy `config.local.example.js` to `config.local.js` and add a Mapbox **public** token with `styles:read` and `styles:tiles` access. Place autocomplete uses the Search Box API; add `search:read` to that token or configure a separate `searchToken`. Never put a secret token in browser code.
+2. In one terminal, run `cd apps/api` then `npm start` to start the event proxy.
+3. In another terminal, run `cd apps/web`, `npm install`, copy `config.local.example.js` to `config.local.js`, add a Mapbox **public** token, then run `npm run dev`. Place autocomplete uses the Search Box API; add `search:read` to that token or configure a separate `searchToken`. Never put a secret token in browser code.
 4. The private custom style is `mapbox://styles/alfredobernal2004/cmw5u5scy010401qpeu7n9yut`. It opens over Andorra la Vella at neighborhood scale with 3D buildings, a faded daytime Standard theme, and the BASTION-KERN sky/stone palette. The editable style specification is in `docs/map-style.json`. If the private style is unavailable to your token, use the public Standard fallback in `src/config.js`.
 
 The global search box supports Mapbox Search Box place suggestions, Andorra event title matching, and latitude/longitude input. Mapbox Search JS manages suggest/retrieve sessions and debouncing; place results are used in memory to fly to the Mapbox map and are not stored or sent to PostHog. The default route adapter uses OSRM's public demo server and is marked as a demo without an SLA. Configure a Mapbox token with `directions:read` before using Mapbox Directions in production. Browser geolocation is requested only after the user selects **Locate me** and requires HTTPS or localhost.
 
 ## Events
 
-Event adapters accept official machine-readable JSON/GeoJSON feeds through a same-origin backend endpoint. The app does not scrape calendar HTML or present sample data as live. Agenda.ad publishes RSS channels, but its legal notice reserves rights and limits downloaded content to personal use. Keep this provider disabled and unverified for commercial or public production until the publisher confirms reuse and the feed schema is inspected. See `docs/event-providers.md`.
+The default provider is the official USGS all-earthquakes GeoJSON feed for the past hour. The USGS publishes it as a programmatic interface, refreshes it every minute, and supplies geolocated features with stable IDs, millisecond timestamps, magnitude, depth and event-page links. The app refreshes through a same-origin backend every minute and marks cached last-known data as delayed after a source failure. [USGS GeoJSON feed documentation](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php).
 
-Run the API from `apps/api` with `npm start`. Copy `providers.example.json` to the ignored `providers.json` and replace the example endpoint with a publisher-approved HTTPS feed, exact JSON field mapping, and publisher hostname allowlist. Keep `verified: false` until the source and data relationship have been confirmed. Configure the web app with a provider adapter pointing to `/api/events?provider=<id>` and the matching provenance metadata. The API rejects non-HTTPS endpoints, unapproved hostnames, redirects, and responses that fail normalization.
+Agenda.ad publishes RSS channels, but its legal notice reserves rights and limits downloaded content to personal use. Keep this provider disabled and unverified for commercial or public production until the publisher confirms reuse and the feed schema is inspected. The app does not scrape calendar HTML or present sample data as live. See `docs/event-providers.md`.
+
+The API uses `providers.example.json` by default and falls back to the ignored `providers.json` when present. The default USGS provider is already configured. For another source, set an HTTPS endpoint, exact field mapping, publisher hostname allowlist, and a documented reuse basis in `providers.json`; set `verified: true` only after source authenticity and data semantics are confirmed. Configure the browser with a same-origin adapter such as `/api/events?provider=<id>`. The API rejects non-HTTPS endpoints, unapproved hosts, redirects, invalid events and oversized responses. It coalesces concurrent requests, honors ETags/Last-Modified, and keeps the last successful dataset in memory for clearly marked stale fallback.
 
 ## PostHog
 
@@ -31,7 +33,7 @@ PostHog is opt-in on all three surfaces. On web, set `posthogKey` and `posthogHo
 
 ## Native setup
 
-- iOS: open `apps/ios/Package.swift` with Xcode 16+; supply `MBXAccessToken` locally and do not commit credentials.
+- iOS: open `apps/ios/Package.swift` with Xcode 16+; supply `MBXAccessToken` locally and do not commit credentials. The host app must provide `NSLocationWhenInUseUsageDescription` before enabling Locate me.
 - Android: open `apps/android` in Android Studio; add `MAPBOX_DOWNLOADS_TOKEN` to your user Gradle properties or environment and `MAPBOX_ACCESS_TOKEN` to the ignored `apps/android/local.properties` file.
 
 The Figma screen and tokens are in [BASTION-KERN · Geospatial Intelligence](https://www.figma.com/design/gqmpiugkCZ7OecQNRk0HkN). The private Mapbox Standard style is `mapbox://styles/alfredobernal2004/cmw5u5scy010401qpeu7n9yut`.
