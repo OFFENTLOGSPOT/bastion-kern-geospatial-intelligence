@@ -27,7 +27,7 @@ public struct BastionMapView: View {
             VStack(spacing: 10) {
                 Button {
                     let nextIs3D = !is3D
-                    withAnimation(.spring(duration: 0.35)) {
+                    withViewportAnimation(.default(maxDuration: 0.35)) {
                         is3D = nextIs3D
                         viewport = .camera(
                             center: CLLocationCoordinate2D(latitude: 42.5063, longitude: 1.5218),
