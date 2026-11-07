@@ -41,7 +41,13 @@ public struct BastionMapView: View {
                 }
                 .accessibilityLabel(is3D ? "Switch to flat map" : "Switch to 3D map")
                 .simultaneousGesture(TapGesture().onEnded { BastionAnalytics.capture("map_3d_toggled", properties: ["enabled": !is3D]) })
-                Button { locationEnabled = true; BastionAnalytics.capture("location_tracking_started") } label: { Image(systemName: "location.fill") }
+                Button {
+                    locationEnabled = true
+                    BastionAnalytics.capture("location_tracking_started")
+                    withViewportAnimation(.default(maxDuration: 0.35)) {
+                        viewport = .followPuck(zoom: 15, pitch: is3D ? 55 : 0)
+                    }
+                } label: { Image(systemName: "location.fill") }
                     .accessibilityLabel("Locate me")
             }
             .buttonStyle(BastionMapButtonStyle())
