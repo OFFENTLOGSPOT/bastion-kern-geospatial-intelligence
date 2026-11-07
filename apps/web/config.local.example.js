@@ -5,8 +5,9 @@ window.BASTION_CONFIG = {
   searchToken: "",
   posthogKey: "",
   posthogHost: "https://us.i.posthog.com",
-  // Add a provider only after apps/api/providers.json has a publisher-approved feed.
-  // Example: { name: 'Publisher', endpoint: '/api/events?provider=publisher-id', sourceUrl: 'https://publisher.example/events', verified: false }
-  eventProviders: []
+  // The default USGS provider uses the same-origin /api proxy and the API's committed provider manifest.
+  // Override this array only when configuring another approved provider.
+  eventProviders: null
 };
+
 
