@@ -1,20 +1,26 @@
 [
   {
-    "id": "agenda-ad",
-    "name": "Agenda.ad",
-    "endpoint": "https://www.agenda.ad/rss/que-fem-avui",
-    "sourceUrl": "https://www.agenda.ad/rss",
-    "verified": false,
-    "format": "rss",
+    "id": "usgs-all-hour",
+    "name": "USGS Earthquakes",
+    "endpoint": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson",
+    "sourceUrl": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php",
+    "verified": true,
+    "format": "geojson",
+    "cacheTtlSeconds": 55,
     "mapping": {
-      "id": "guid",
+      "id": "id",
       "title": "title",
-      "start": "event-start-tag",
-      "end": "event-end-tag",
-      "point": "georss:point",
-      "pointOrder": "lat-lng",
-      "category": "category",
+      "start": "time",
+      "timestampUnit": "milliseconds",
+      "category": "type",
+      "magnitude": "mag",
+      "magnitudeType": "magType",
+      "place": "place",
+      "alert": "alert",
+      "significance": "sig",
+      "reviewStatus": "status",
       "url": "url"
     }
   }
 ]
+
