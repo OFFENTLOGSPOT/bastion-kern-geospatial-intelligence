@@ -14,10 +14,10 @@ Cross-platform starter for real-time location, navigation, and geospatial intell
 
 1. Install Node.js 20+.
 2. In `apps/web`, run `npm install` then `npm run dev`.
-3. Copy `config.local.example.js` to `config.local.js` and add a Mapbox **public** token with `styles:read` and `styles:tiles` access. Never put a secret token in browser code.
+3. Copy `config.local.example.js` to `config.local.js` and add a Mapbox **public** token with `styles:read` and `styles:tiles` access. Place autocomplete uses the Search Box API; add `search:read` to that token or configure a separate `searchToken`. Never put a secret token in browser code.
 4. The private custom style is `mapbox://styles/alfredobernal2004/cmw5u5scy010401qpeu7n9yut`. If it is unavailable to your token, use the public Standard fallback in `src/config.js`.
 
-The default route adapter uses OSRM's public demo server and is marked as a demo without an SLA. Configure a Mapbox token with `directions:read` before using Mapbox Directions in production. Browser geolocation is requested only after the user selects **Locate me** and requires HTTPS or localhost.
+The global search box supports Mapbox Search Box place suggestions, Andorra event title matching, and latitude/longitude input. Mapbox Search JS manages suggest/retrieve sessions and debouncing; place results are used in memory to fly to the Mapbox map and are not stored or sent to PostHog. The default route adapter uses OSRM's public demo server and is marked as a demo without an SLA. Configure a Mapbox token with `directions:read` before using Mapbox Directions in production. Browser geolocation is requested only after the user selects **Locate me** and requires HTTPS or localhost.
 
 ## Events
 

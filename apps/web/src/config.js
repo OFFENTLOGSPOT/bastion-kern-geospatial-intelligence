@@ -14,6 +14,7 @@ export const INITIAL_CAMERA = { center: [1.5218, 42.5063], zoom: 12.8, pitch: 52
 
 export const localConfig = window.BASTION_CONFIG || {};
 export const mapboxToken = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN || localConfig.mapboxToken || '';
+export const mapboxSearchToken = import.meta.env.VITE_MAPBOX_SEARCH_TOKEN || localConfig.searchToken || mapboxToken;
 export const posthogKey = import.meta.env.VITE_POSTHOG_KEY || localConfig.posthogKey || '';
 export const posthogHost = import.meta.env.VITE_POSTHOG_HOST || localConfig.posthogHost || 'https://us.i.posthog.com';
 export const eventProviders = import.meta.env.VITE_EVENT_PROVIDERS
