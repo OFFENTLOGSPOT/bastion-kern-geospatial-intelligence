@@ -43,10 +43,13 @@ jobs:
           for attempt in {1..20}; do
             if response=$(curl --fail --silent --show-error http://127.0.0.1:8787/health); then
               node -e 'const body=JSON.parse(process.argv[1]); if (body.ok !== true) process.exit(1);' "$response"
-              exit 0
+              break
             fi
             sleep 0.25
           done
-          cat /tmp/bastion-api.log
-          exit 1
+          if ! curl --fail --silent --show-error --max-time 15 'http://127.0.0.1:8787/api/events?provider=usgs-all-hour' >/tmp/bastion-events.json; then
+            cat /tmp/bastion-api.log
+            exit 1
+          fi
+          node -e 'const fs=require("node:fs"); const body=JSON.parse(fs.readFileSync("/tmp/bastion-events.json","utf8")); const source=body.providers?.find(p=>p.id==="usgs-all-hour"); if (body.type!=="FeatureCollection" || source?.status!=="connected" || source?.verified!==true || !Array.isArray(body.features) || body.features.some(f=>!f.id || !f.geometry?.coordinates || !f.properties?.startsAt)) process.exit(1); console.log(`USGS source connected; ${body.features.length} normalized events.`);'
 
