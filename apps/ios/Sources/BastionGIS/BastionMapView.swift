@@ -27,7 +27,7 @@ public struct BastionMapView: View {
             VStack(spacing: 10) {
                 Button {
                     let nextIs3D = !is3D
-                    withViewportAnimation(.default(maxDuration: 0.35)) {
+                    withViewportAnimation(.default(maxDuration: BastionMotion.motion_camera)) {
                         is3D = nextIs3D
                         viewport = .camera(
                             center: CLLocationCoordinate2D(latitude: 42.5063, longitude: 1.5218),
@@ -44,7 +44,7 @@ public struct BastionMapView: View {
                 Button {
                     locationEnabled = true
                     BastionAnalytics.capture("location_tracking_started")
-                    withViewportAnimation(.default(maxDuration: 0.35)) {
+                    withViewportAnimation(.default(maxDuration: BastionMotion.motion_camera)) {
                         viewport = .followPuck(zoom: 15, pitch: is3D ? 55 : 0)
                     }
                 } label: { Image(systemName: "location.fill") }
@@ -60,13 +60,13 @@ private struct BastionMapButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 14, weight: .semibold, design: .rounded))
-            .foregroundStyle(Color(red: 0.14, green: 0.21, blue: 0.30))
+            .foregroundStyle(BastionColor.color_text_strong)
             .padding(12)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.65), lineWidth: 1))
             .shadow(color: .black.opacity(configuration.isPressed ? 0.04 : 0.12), radius: 14, y: 5)
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(duration: 0.22), value: configuration.isPressed)
+            .animation(.spring(duration: BastionMotion.motion_quick), value: configuration.isPressed)
     }
 }
 
