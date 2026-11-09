@@ -1,24 +1,48 @@
 import SwiftUI
 import MapboxMaps
 import CoreLocation
+import UIKit
 
 /// Native map surface using the shared BASTION-KERN Standard style.
 public struct BastionMapView: View {
     private let styleURI = StyleURI(rawValue: "mapbox://styles/alfredobernal2004/cmw5u5scy010401qpeu7n9yut")!
+    private let events: [BastionGeoEvent]
+    private let initialCenter: CLLocationCoordinate2D
+    private let initialZoom: Double
+    @Binding private var selectedEventID: String?
     @State private var is3D = true
     @State private var locationEnabled = false
-    @State private var viewport: Viewport = .camera(
-        center: CLLocationCoordinate2D(latitude: 42.5063, longitude: 1.5218),
-        zoom: 13.2,
-        bearing: -12.8,
-        pitch: 55
-    )
+    @State private var viewport: Viewport
 
-    public init() {}
+    public init(
+        events: [BastionGeoEvent] = [],
+        selectedEventID: Binding<String?> = .constant(nil),
+        initialCenter: CLLocationCoordinate2D = CLLocationCoordinate2D(latitude: 42.5063, longitude: 1.5218),
+        initialZoom: Double = 13.2
+    ) {
+        self.events = events
+        self.initialCenter = initialCenter
+        self.initialZoom = initialZoom
+        self._selectedEventID = selectedEventID
+        self._viewport = State(initialValue: .camera(
+            center: initialCenter,
+            zoom: initialZoom,
+            bearing: initialZoom < 3 ? 0 : -12.8,
+            pitch: initialZoom < 3 ? 0 : 55
+        ))
+    }
 
     public var body: some View {
         Map(viewport: $viewport) {
             if locationEnabled { Puck2D(bearing: .heading) }
+            CircleAnnotationGroup(events, id: \.id) { event in
+                CircleAnnotation(centerCoordinate: event.coordinate)
+                    .circleColor(UIColor(event.category.color))
+                    .circleRadius(event.isSignificant ? 8 : 5)
+                    .circleStrokeColor(.white)
+                    .circleStrokeWidth(1.5)
+                    .onTapGesture { selectedEventID = event.id }
+            }
         }
         .mapStyle(MapStyle(uri: styleURI))
         .mapControls { ScaleBarView() }
@@ -30,8 +54,8 @@ public struct BastionMapView: View {
                     withViewportAnimation(.default(maxDuration: BastionMotion.motion_camera)) {
                         is3D = nextIs3D
                         viewport = .camera(
-                            center: CLLocationCoordinate2D(latitude: 42.5063, longitude: 1.5218),
-                            zoom: 13.2,
+                            center: initialCenter,
+                            zoom: initialZoom,
                             bearing: -12.8,
                             pitch: nextIs3D ? 55 : 0
                         )

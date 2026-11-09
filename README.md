@@ -5,7 +5,7 @@ Cross-platform starter for real-time location, navigation, and geospatial intell
 ## Included
 
 - `apps/web`: Mapbox GL JS web application with live location, routing, GeoJSON import, area measurement, layers, and an official-event provider adapter interface.
-- `apps/ios`: SwiftUI starter using Mapbox Maps SDK for iOS and optional PostHog initialization.
+- `apps/ios`: SwiftUI package using Mapbox Maps SDK for iOS, with a native situation map that combines official NASA EONET disasters and USGS earthquakes; PostHog remains optional.
 - `apps/android`: Kotlin + Jetpack Compose starter using Mapbox Maps SDK for Android and optional PostHog initialization.
 - `apps/api`: dependency-free Node event feed proxy with per-provider HTTPS host allowlists and field mapping.
 - `docs`: provider contract, privacy boundaries, and implementation notes.
@@ -35,7 +35,7 @@ PostHog is opt-in on all three surfaces. Web analytics starts disabled and can b
 
 ## Native setup
 
-- iOS: open `apps/ios/Package.swift` with Xcode 16+; supply `MBXAccessToken` locally and do not commit credentials. The host app must provide `NSLocationWhenInUseUsageDescription` before enabling Locate me.
+- iOS: open `apps/ios/Package.swift` with Xcode 16+; supply `MBXAccessToken` locally and do not commit credentials. Embed `BastionSituationView()` from the `BastionGIS` package in the host app to show the native event map. The host app must provide `NSLocationWhenInUseUsageDescription` before enabling Locate me.
 - Android: open `apps/android` in Android Studio; add `MAPBOX_DOWNLOADS_TOKEN` to your user Gradle properties or environment and `MAPBOX_ACCESS_TOKEN` to the ignored `apps/android/local.properties` file.
 
 The Figma screen and tokens are in [BASTION-KERN · Geospatial Intelligence](https://www.figma.com/design/gqmpiugkCZ7OecQNRk0HkN). The private Mapbox Standard style is `mapbox://styles/alfredobernal2004/cmw5u5scy010401qpeu7n9yut`.
