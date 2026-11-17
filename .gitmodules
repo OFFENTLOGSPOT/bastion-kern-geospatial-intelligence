@@ -28,6 +28,3 @@
 [submodule "mapbox-gl-js"]
 	path = mapbox-gl-js
 	url = https://github.com/mapbox/mapbox-gl-js.git
-[submodule "situation-monitor"]
-	path = situation-monitor
-	url = https://github.com/alfredobernal704-boop/bastion-kern-geospatial-intelligence.git
