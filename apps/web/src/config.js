@@ -13,9 +13,8 @@ export const MAP_STYLE_FALLBACK = 'mapbox://styles/mapbox/standard';
 export const INITIAL_CAMERA = { center: [1.5218, 42.5063], zoom: 12.8, pitch: 52, bearing: -8 };
 
 export const localConfig = window.BASTION_CONFIG || {};
-// Public token for the local starter. Restrict it to the production host before deployment.
-const starterPublicToken = 'pk.eyJ1IjoiYWxmcmVkb2Jlcm5hbDIwMDQiLCJhIjoiY21zYTV6MXJ3MHoxcTMwcTl5YW5ib21vYSJ9.--Mb_RcIFMNhO-F5zUjccQ';
-export const mapboxToken = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN || localConfig.mapboxToken || starterPublicToken;
+// Public Mapbox tokens are browser-visible. Supply one locally and restrict it to approved origins and scopes.
+export const mapboxToken = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN || localConfig.mapboxToken || '';
 export const mapboxSearchToken = import.meta.env.VITE_MAPBOX_SEARCH_TOKEN || localConfig.searchToken || mapboxToken;
 export const posthogKey = import.meta.env.VITE_POSTHOG_KEY || localConfig.posthogKey || '';
 export const posthogHost = import.meta.env.VITE_POSTHOG_HOST || localConfig.posthogHost || 'https://us.i.posthog.com';
@@ -29,5 +28,3 @@ const defaultEventProviders = [{
 export const eventProviders = import.meta.env.VITE_EVENT_PROVIDERS
   ? JSON.parse(import.meta.env.VITE_EVENT_PROVIDERS)
   : (Array.isArray(localConfig.eventProviders) ? localConfig.eventProviders : defaultEventProviders);
-
-

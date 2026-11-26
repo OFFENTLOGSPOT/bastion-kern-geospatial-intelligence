@@ -1,2 +1,3 @@
-MAPBOX_ACCESS_TOKEN=pk.eyJ1IjoiYWxmcmVkb2Jlcm5hbDIwMDQiLCJhIjoiY21zYTV6MXJ3MHoxcTMwcTl5YW5ib21vYSJ9.--Mb_RcIFMNhO-F5zUjccQ
-
+# Copy to local.properties for a local build. Keep that file untracked.
+# Obtain a public Mapbox token and restrict it to the required scopes and approved origins.
+MAPBOX_ACCESS_TOKEN=pk.your_public_mapbox_token
