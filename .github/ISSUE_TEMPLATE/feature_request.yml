@@ -1,8 +1,8 @@
 name: Feature or improvement proposal
- description: Propose a focused user or geospatial workflow improvement.
- title: "feature: "
- labels: [enhancement, needs-triage]
- body:
+description: Propose a focused user or geospatial workflow improvement.
+title: "feature: "
+labels: [enhancement, needs-triage]
+body:
   - type: textarea
     id: problem
     attributes:

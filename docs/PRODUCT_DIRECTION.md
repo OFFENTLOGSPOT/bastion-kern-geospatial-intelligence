@@ -1,67 +1,74 @@
 # Product direction and visual references
 
-## Status of the supplied screenshots
+## Status of supplied design references
 
-The user supplied four mobile UI screenshots as **design references** for a possible global hazards experience. They show a dark map-first interface, global/local map modes, clustered incident markers, a bottom-sheet event summary, a severe earthquake card, a weather advisory card, and bottom navigation.
+The user supplied mobile UI concept images for a possible global hazards experience. They depict a dark map-first interface, global/local map views, clustered incident markers, event and advisory detail sheets, event provenance, distance/status metadata, and a sample emergency-alert concept. The latest references show a wildfire detail flow with an advisory label, delayed status, event metadata, source link, and explanatory panel; another concept includes suggested actions and an explicit note that the report is illustrative and not verified/live.
 
-These images are not evidence that the pictured app, live data, totals, severity classifications, alerts, or deployment currently exist in BASTION-KERN. The screenshots are not copied into this repository because the supplied image attachments are not available here as repository-ready image files, and their source/ownership and redistribution rights have not been established. If the rights holder provides approved image files and confirms rights, they can be added under `docs/assets/` with source and license attribution. Until then, this document records the concepts in words only.
+These are **design references only**. They do not prove that BASTION-KERN currently has global incident totals, wildfire/weather feeds, impact estimates, severity classification, emergency instructions, user accounts, alert delivery, or a deployed service. Values visible in mockups (including dates, distances, event IDs, counts, severity, and guidance) must never be copied into the app as active data. The images are not stored in this repository because the supplied attachments are not available as repository-ready files and their source, authorship, and redistribution rights have not been established. If the rights holder provides approved files, add them under `docs/assets/` with provenance and license/permission details.
 
 ## Product opportunity
 
-The reference points toward a compelling product direction: a cross-platform, source-transparent geospatial situation map that helps users explore public hazard/event information and understand where each record came from. This could be valuable to GIS practitioners, civic resilience teams, researchers, and organizations that need a configurable map interface. That is a product hypothesis to validate with real users, not a claim of market demand, endorsement, or organizational support.
+The concepts suggest a possible cross-platform, source-transparent geospatial situation map for exploring public hazard/event information. Potential users to interview include GIS practitioners, researchers, civic resilience teams, and data providers. This is a hypothesis to test, not a claim of market demand, endorsement, partnership, or organizational support.
 
-### Design concepts worth evaluating
+### Concepts to evaluate
 
-- A global map with a clear way to switch between globe, regional, and navigation-focused views.
-- Clustered event markers that remain readable at different zoom levels.
-- A concise, accessible incident summary panel with event type, source, timestamp, and a link to the publisher.
-- A separate advisory state for official weather alerts, with geography and validity period made explicit.
-- Filters for event category, time window, source, and severity only when the source provides a documented basis for those values.
-- Responsive mobile navigation and map controls, with keyboard, screen-reader, contrast, and reduced-motion behavior tested.
+- Global, regional, and navigation-focused map views, with readable clustering at different zoom levels.
+- A concise event summary and expandable detail sheet that always distinguishes publisher facts from app-derived display values.
+- Explicit source name, source link, event ID, issue/observation time, valid time (when supplied), retrieval time, and freshness state.
+- Category, time-window, source, and severity filters only when backed by documented provider fields and a clear definition.
+- A distance-to-event value only after an explicit user action grants location access; calculate locally where feasible, disclose that it is approximate, and do not send precise coordinates to analytics.
+- Accessible mobile navigation, keyboard and screen-reader support, contrast, and reduced-motion behavior.
 
-## Important gaps between the references and the current application
+## Safety and data-provenance rules
 
-The current repository is an early-stage starter. The web app is centered on Andorra and configures the USGS all-earthquakes past-hour feed as its example source. It does not currently implement the screenshot's worldwide incident totals, “500 loaded” pagination, severe impact estimates, MeteoAlarm alerts, user profile, global operations dashboard, or emergency response workflow. Some of these labels in the supplied images are illustrative and must not be copied as live facts.
+- Do not invent counts, severity, impact estimates, affected-area size, confidence, or freshness. Keep provider-reported fields separate from calculated values and clearly label their origin.
+- Do not show generic or model-generated text as an official emergency instruction. Safety actions must be sourced from an authorized public authority, retain the source and effective time, and receive qualified review. Otherwise present only a link to current official guidance and state that the app is not an emergency service.
+- “Advisory,” “severe,” and similar labels need explicit, documented provider definitions. Never derive them from arbitrary thresholds without domain review.
+- Show `live`, `delayed/stale`, `unavailable`, or `no matching records` accurately; use retrieval time and publisher update time distinctly.
+- Evaluate every feed for endpoint reliability, schema, geography, timestamp semantics, attribution, reuse rights, source authority, freshness, and operational limits before integration.
+- Use synthetic fixtures for UI and automated tests, visibly label them as simulated, and keep them separate from active data.
+- Treat imported GeoJSON, coordinates, route endpoints, and user location as sensitive/untrusted. Validate inputs and never log or analyze precise location without a necessary, disclosed, reviewed purpose.
 
-The web client, API, iOS package, and Android shell are not yet a unified deployed product: the native clients have separate integrations, and the repository documents no public production endpoint or verified operating service. Do not label the project “live,” “deployed,” “verified,” or “production-ready” until the specific environment and checks have evidence.
+## Gaps versus the current application
+
+The repository is an early-stage starter. The web app is centered on Andorra and configures the USGS all-earthquakes past-hour feed as its example. It does not implement the mockups' worldwide incident totals, pagination, wildfire or weather-alert feeds, impact estimates, safety recommendations, alert delivery, user profile, or operational dashboard. The native clients use separate integrations and are not a unified deployed product. The repository does not establish a public production endpoint or verified operating service.
+
+Do not describe the project as “live,” “deployed,” “verified,” “production-ready,” or suitable for emergency response until the specific environment, data, and checks have evidence. See [architecture](ARCHITECTURE.md) for current implementation shape.
 
 ## Evidence-driven implementation path
 
 ### 1. Validate the use case
 
-Interview GIS practitioners, emergency-management professionals, researchers, and potential data providers. Establish whether the primary use case is public awareness, research exploration, internal operations, or something else. Keep safety-critical dispatch/evacuation use out of scope unless there is a separate, qualified engineering, operational, and legal program.
+Interview GIS practitioners, researchers, emergency-management professionals, and prospective data providers. Choose a clearly bounded, non-safety-critical first use case. Safety-critical dispatch or evacuation requires a separate qualified engineering, operational, and legal program.
 
 ### 2. Establish trustworthy event records
 
-- Define a versioned event schema with stable IDs, event type, geometry/uncertainty, publisher, publisher URL, observation/issue time, valid time, last-updated time, and provenance.
-- Keep publisher-provided values separate from application-derived display values. Never invent severity, impact estimates, event counts, or confidence.
-- Record source-specific freshness and failures; distinguish `live`, `stale`, `unavailable`, and “no matching records.”
-- Evaluate every proposed feed (including weather-alert feeds) for official source, machine-readable endpoint, license/reuse permissions, attribution, coverage, freshness, and operational limits before implementation.
-- Use synthetic fixtures for UI and automated tests. Mark synthetic data as simulated and never mix it with active feeds.
+- Define a versioned schema for stable IDs, event type, geometry/uncertainty, source and URL, issue/observation time, valid time, last-updated time, and provenance.
+- Model source status and freshness distinctly; test valid, invalid, duplicate, stale, unavailable, and empty feeds.
+- Evaluate sources before implementation. Do not mark a provider “official” or “verified” solely because a configuration field says so; document how maintainers verified the source.
 
 ### 3. Build the map experience incrementally
 
-- Add a small, tested global camera/view mode and event clustering before implementing screenshot-style dashboards.
-- Design an event detail sheet that always displays its source and timestamps and links to the publisher.
-- Add category/time/source filters from the versioned schema; show the basis for any severity labels.
-- Test empty, malformed, duplicate, stale, very large, and unavailable datasets.
-- Validate mobile layouts, keyboard navigation, screen-reader names, contrast, and reduced motion.
+- Prototype global camera modes, clustering, event details, and filters with synthetic data first.
+- Add source, time, status, and detail fields only when supported by the validated event schema.
+- Design location/distance controls with explicit consent and local computation where feasible.
+- Test accessibility, mobile layouts, reduced motion, malformed and oversized inputs, and provider failures.
 
-### 4. Verify an actual deployment
+### 4. Verify deployment before claiming it
 
-A public demo requires an approved domain and HTTPS hosting for both the web app and API, separate restricted Mapbox public tokens per environment, explicit API origin configuration, edge rate limiting, provider-host controls, error monitoring that avoids sensitive coordinates, operational ownership, and a rollback plan. Record a staging URL and deployment date only after the maintainer actually deploys it.
+A public demo requires an approved domain and HTTPS hosting for web and API, restricted Mapbox public tokens, explicit API origin configuration, edge rate limits, provider-host controls, safe monitoring, operational ownership, privacy/terms review, and a rollback plan.
 
-For each candidate release, publish evidence rather than adjectives:
+For each candidate release, publish evidence instead of adjectives:
 
-- CI run URL and commit SHA for passing web/API checks.
+- CI run URL and commit SHA for passing checks.
 - Dependency audit date and summary, with accepted risk documented.
-- Successful native build/test evidence for each platform claimed as supported.
+- Native build/test evidence for every platform claimed as supported.
 - Feed health and freshness checks that do not imply source endorsement.
 - Accessibility test coverage and known limitations.
-- Deployment environment, service owner, uptime/incident expectations, and data-processing disclosures.
+- Deployment environment, service owner, incident expectations, and data-processing disclosures.
 
-## How organizations can evaluate or support the project
+## Organizational evaluation
 
-Organizations can evaluate a focused pilot by proposing a documented user workflow, a legally usable data source, a test region, acceptance criteria, a data/privacy review, and an owner for deployment and operations. Useful early contributions include schema/provider tests, accessibility work, deployment automation, threat modeling, and validated user research. Do not display organization logos or claim sponsorship, endorsement, or partnership without written permission.
+A potential pilot should begin with a documented user workflow, legally usable feed, test geography, acceptance criteria, privacy/security review, and an identified deployment/operations owner. Useful early contributions include schema/provider tests, accessibility fixes, deployment automation, threat modeling, and validated user research. Do not display organization logos or claim sponsorship or endorsement without written permission.
 
-See [`ROADMAP.md`](../ROADMAP.md), [`docs/ARCHITECTURE.md`](ARCHITECTURE.md), [`docs/PUBLIC_RELEASE_CHECKLIST.md`](PUBLIC_RELEASE_CHECKLIST.md), and [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
+See [roadmap](../ROADMAP.md), [public-release checklist](PUBLIC_RELEASE_CHECKLIST.md), [third-party notices](../THIRD_PARTY_NOTICES.md), [terms draft](TERMS_OF_USE_DRAFT.md), and [privacy draft](PRIVACY_NOTICE_DRAFT.md).
