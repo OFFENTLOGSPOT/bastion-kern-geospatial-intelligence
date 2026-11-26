@@ -19,15 +19,14 @@ export const mapboxToken = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN || localConf
 export const mapboxSearchToken = import.meta.env.VITE_MAPBOX_SEARCH_TOKEN || localConfig.searchToken || mapboxToken;
 export const posthogKey = import.meta.env.VITE_POSTHOG_KEY || localConfig.posthogKey || '';
 export const posthogHost = import.meta.env.VITE_POSTHOG_HOST || localConfig.posthogHost || 'https://us.i.posthog.com';
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || localConfig.apiBaseUrl || '').replace(/\/$/, '');
 const defaultEventProviders = [{
   id: 'usgs-all-hour',
   name: 'USGS Earthquakes',
-  endpoint: '/api/events?provider=usgs-all-hour',
+  endpoint: `${apiBaseUrl}/api/events?provider=usgs-all-hour`,
   sourceUrl: 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php',
   verified: true
 }];
 export const eventProviders = import.meta.env.VITE_EVENT_PROVIDERS
   ? JSON.parse(import.meta.env.VITE_EVENT_PROVIDERS)
   : (Array.isArray(localConfig.eventProviders) ? localConfig.eventProviders : defaultEventProviders);
-
-
