@@ -1,49 +1,94 @@
 # BASTION-KERN GIS
 
-Cross-platform starter for real-time location, navigation, and geospatial intelligence. The web app is the first runnable surface; native iOS and Android shells live beside it and share the product palette and event schema.
+**An open geospatial intelligence starter for exploring maps, official event feeds, routes, and local spatial data.** BASTION-KERN combines a runnable web atlas with experimental iOS and Android components and a small event-feed API. It is intended for developers, researchers, and geospatial teams evaluating a cross-platform GIS foundation—not as an emergency or safety-critical navigation service.
 
-## Included
+> **Project stage:** early-stage starter / prototype. The web app and API are the primary runnable surfaces. Native clients, production deployment, governance, licensing, and legal materials need maintainer review. No project-wide open-source license has been approved yet; see [Licensing](docs/LICENSING.md). Do not assume the code is licensed for reuse.
 
-- `apps/web`: Mapbox GL JS web application with live location, routing, GeoJSON import, area measurement, layers, and an official-event provider adapter interface.
-- `apps/ios`: SwiftUI package using Mapbox Maps SDK for iOS, with a native situation map that combines official NASA EONET disasters and USGS earthquakes; PostHog remains optional.
-- `apps/android`: Kotlin + Jetpack Compose starter using Mapbox Maps SDK for Android and optional PostHog initialization.
-- `apps/api`: dependency-free Node event feed proxy with per-provider HTTPS host allowlists and field mapping.
-- `docs`: provider contract, privacy boundaries, and implementation notes.
+[![CI](https://github.com/OFFENTLOGSPOT/bastion-kern-geospatial-intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/OFFENTLOGSPOT/bastion-kern-geospatial-intelligence/actions/workflows/ci.yml)
 
-The editable [Figma design system](https://www.figma.com/design/gqmpiugkCZ7OecQNRk0HkN) contains the Atlas, reusable color/dimension/motion tokens and button states; platform code counterparts are documented in `docs/design-system.md`.
+## Why BASTION-KERN
 
-## Web quick start
+Geospatial applications often need a map experience, data provenance, event overlays, routing, and privacy-conscious location controls to work together. This project explores that integration with a shared visual system and an explicit separation between client apps and a provider-backed API.
 
-1. Install Node.js 20+.
-2. In one terminal, run `cd apps/api` then `npm start` to start the event proxy.
-3. In another terminal, run `cd apps/web`, `npm install`, then `npm run dev`. The starter includes a public Mapbox token for local preview. Copy `config.local.example.js` to `config.local.js` only when adding your Search Box token or PostHog project key. Search Box requires an appropriately scoped public token; coordinates and loaded event titles still work without it. Never put a secret token in browser code.
-4. The private custom style is `mapbox://styles/alfredobernal2004/cmw5u5scy010401qpeu7n9yut`. It opens over Andorra la Vella at neighborhood scale with 3D buildings, a faded daytime Standard theme, and the BASTION-KERN sky/stone palette. The editable style specification is in `docs/map-style.json`. If the private style is unavailable to your token, use the public Standard fallback in `src/config.js`.
+### What works in the current code
 
-The global search box supports Mapbox Search Box place suggestions, Andorra event title matching, and latitude/longitude input. Mapbox Search JS manages suggest/retrieve sessions and debouncing; place results are used in memory to fly to the Mapbox map and are not stored or sent to PostHog. The default route adapter uses OSRM's public demo server and is marked as a demo without an SLA. Configure a Mapbox token with `directions:read` before using Mapbox Directions in production. Browser geolocation is requested only after the user selects **Locate me** and requires HTTPS or localhost.
+- **Web atlas:** Mapbox GL JS map with map layers, user-initiated browser location, coordinate/place/event search, route planning, area measurement, and local GeoJSON import.
+- **Event API:** dependency-free Node.js HTTP service that reads configured providers, fetches GeoJSON or RSS/Atom feeds, normalizes events, limits and caches responses, and exposes health and event endpoints.
+- **Event provenance:** USGS earthquake feed is the example provider; source URLs and verification state are represented in event records. Additional publishers require their own permission, data mapping, and verification.
+- **Native foundations:** SwiftUI package and Kotlin/Jetpack Compose Android shell using Mapbox SDKs. These need platform-specific credentials and validation; they are not represented as production-ready apps.
+- **Design system:** shared palette, dimensions, and motion concepts documented in [`docs/design-system.md`](docs/design-system.md), with platform code counterparts and an editable [Figma file](https://www.figma.com/design/gqmpiugkCZ7OecQNRk0HkN).
 
-## Events
+See [architecture](docs/ARCHITECTURE.md), [event provider contract](docs/event-providers.md), and the [public release checklist](docs/PUBLIC_RELEASE_CHECKLIST.md) for implementation details and known release gaps.
 
-The default provider is the official USGS all-earthquakes GeoJSON feed for the past hour. The USGS publishes it as a programmatic interface, refreshes it every minute, and supplies geolocated features with stable IDs, millisecond timestamps, magnitude, depth and event-page links. The app refreshes through a same-origin backend every minute and marks cached last-known data as delayed after a source failure. [USGS GeoJSON feed documentation](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php).
+## Quick start: web and API
 
-Agenda.ad publishes RSS channels, but its legal notice reserves rights and limits downloaded content to personal use. Keep this provider disabled and unverified for commercial or public production until the publisher confirms reuse and the feed schema is inspected. The app does not scrape calendar HTML or present sample data as live. See `docs/event-providers.md`.
+Requirements: Node.js 20+ and npm. The web app requires a **Mapbox public token** for map tiles and optional search/routing tokens for those features. Public tokens are visible to browser users: restrict them to approved origins and minimum necessary scopes. Never put Mapbox secret/download tokens in client code.
 
-The API uses `providers.example.json` by default and falls back to the ignored `providers.json` when present. The default USGS provider is already configured. For another source, set an HTTPS endpoint, exact field mapping, publisher hostname allowlist, and a documented reuse basis in `providers.json`; set `verified: true` only after source authenticity and data semantics are confirmed. Configure the browser with a same-origin adapter such as `/api/events?provider=<id>`. The API rejects non-HTTPS endpoints, unapproved hosts, redirects, invalid events and oversized responses. It coalesces concurrent requests, honors ETags/Last-Modified, and keeps the last successful dataset in memory for clearly marked stale fallback.
+Terminal 1 — API:
 
-## PostHog
+```sh
+cd apps/api
+npm ci
+npm start
+```
 
-PostHog is opt-in on all three surfaces. Web analytics starts disabled and can be enabled or revoked with the **Analytics off/on** control; set `posthogKey` and `posthogHost` in the ignored local config or matching environment variables. Native hosts call `BastionAnalytics.configure(projectToken:host:consentGranted:)` on iOS or `BastionAnalytics.configure(context, projectToken, host, consentGranted)` on Android after the user grants consent. Feature events are allowlisted; screen/lifecycle capture is disabled and precise location, searches, addresses, and route geometry are never captured.
+Terminal 2 — web app:
 
-## Native setup
+```sh
+cd apps/web
+npm ci
+cp config.local.example.js config.local.js
+# Edit config.local.js and set mapboxToken to your restricted public token.
+npm run dev
+```
 
-- iOS: open `apps/ios/Package.swift` with Xcode 16+; supply `MBXAccessToken` locally and do not commit credentials. Embed `BastionSituationView()` from the `BastionGIS` package in the host app to show the native event map. The host app must provide `NSLocationWhenInUseUsageDescription` before enabling Locate me.
-- Android: open `apps/android` in Android Studio; add `MAPBOX_DOWNLOADS_TOKEN` to your user Gradle properties or environment and `MAPBOX_ACCESS_TOKEN` to the ignored `apps/android/local.properties` file.
+Open the Vite URL (normally `http://localhost:4173`). The Vite dev server proxies `/api` requests to the local API at port 8787. `config.local.js` is ignored by Git. Alternatively, configure `VITE_MAPBOX_ACCESS_TOKEN` in the web build environment. The map will show its configuration-needed state until a token is provided.
 
-The Figma screen and tokens are in [BASTION-KERN · Geospatial Intelligence](https://www.figma.com/design/gqmpiugkCZ7OecQNRk0HkN). The private Mapbox Standard style is `mapbox://styles/alfredobernal2004/cmw5u5scy010401qpeu7n9yut`.
+Build the web app:
 
-Current Mapbox SDK versions are pinned from official docs as of November 2026: GL JS 3.33.0, iOS 11.34.2, Android 11.34.2. Review SDK releases before production and keep the lockfiles current. The web starter includes the account's public Mapbox token for local preview; restrict it to the production host before deployment. Android developers can copy `apps/android/local.properties.example` to `local.properties`.
+```sh
+cd apps/web
+npm ci
+npm run build
+```
 
-## Status
+API health check:
 
-This is a starter, not a production navigation service. The USGS official feed is configured as the default event source. Production deployment still needs a hosted API, a URL-restricted Mapbox token, Mapbox Directions credentials for Mapbox routing, platform signing, and PostHog project keys if analytics are enabled.
+```sh
+curl http://127.0.0.1:8787/health
+```
 
+The API uses `apps/api/providers.example.json` unless a local `apps/api/providers.json` or `EVENT_PROVIDER_CONFIG` is configured. Provider allowlists should only include trusted HTTPS publisher hosts. Do not expose this prototype API publicly without deployment hardening; see the release checklist.
 
+## Native development
+
+- **iOS:** Xcode 16+; open `apps/ios/Package.swift` and provide an appropriately scoped Mapbox token using the host app's local configuration.
+- **Android:** Android Studio; copy `apps/android/local.properties.example` to the ignored `apps/android/local.properties` and supply a restricted public Mapbox token. The Mapbox downloads credential belongs in a local Gradle property or secure environment variable, never in the repository.
+
+Native projects require platform toolchains and credentials and are not built by the current CI workflow.
+
+## Privacy and data handling
+
+- Browser location is requested only after the user activates the location control; keep precise location and route coordinates out of product analytics and logs.
+- Place searches, routing requests, map views, and optional analytics may involve third-party services. Review [the privacy notice draft](docs/PRIVACY_NOTICE_DRAFT.md) and each provider's terms before deployment.
+- Optional PostHog analytics is intended to be consent-based. Validate actual consent, SDK behavior, and revocation on every platform before making production privacy claims.
+- Imported GeoJSON may contain sensitive information. Treat imports as user-controlled data and only use data you are authorized to process.
+- This project is not an emergency service. Feeds can be delayed or incomplete; routes and measurements are not guaranteed safe or authoritative.
+
+## Project documents
+
+- [Architecture and data flow](docs/ARCHITECTURE.md)
+- [Roadmap](ROADMAP.md)
+- [Contributing](CONTRIBUTING.md) · [Governance](GOVERNANCE.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security policy](SECURITY.md) · [Public release checklist](docs/PUBLIC_RELEASE_CHECKLIST.md)
+- [Licensing status](docs/LICENSING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+- [Terms of Use draft](docs/TERMS_OF_USE_DRAFT.md) · [Privacy Notice draft](docs/PRIVACY_NOTICE_DRAFT.md)
+- [Branding and asset policy](docs/BRANDING_AND_ASSETS.md)
+
+**License:** No project-wide license has been approved. See [`docs/LICENSING.md`](docs/LICENSING.md) before copying, modifying, or distributing project materials. Third-party components remain subject to their own terms.
+
+## Ways to help
+
+Useful contributions include reproducible builds and tests, documentation improvements, provider-contract tests, accessibility fixes, native build validation, and deployment/security review. Start with [good first issues](https://github.com/OFFENTLOGSPOT/bastion-kern-geospatial-intelligence/labels/good%20first%20issue) if available, or open a focused issue describing the problem and expected outcome. Please do not submit credentials, private location data, or unlicensed assets.
+
+There is no verified sponsorship account or funding destination configured yet. Sponsorship and partner logos will only be listed after an arrangement is confirmed. Organizational interest is welcome through public issues or pull requests; report security vulnerabilities privately using GitHub's repository Security tab, as described in [`SECURITY.md`](SECURITY.md).
