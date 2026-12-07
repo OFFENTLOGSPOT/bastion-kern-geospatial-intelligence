@@ -9,7 +9,7 @@
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
-    "@turf/turf": "^7.2.0",
+    "@turf/turf": "^7.5.1",
     "@mapbox/search-js-core": "^1.6.0",
     "mapbox-gl": "^3.33.0",
     "posthog-js": "^1.455.4"
